@@ -135,7 +135,7 @@ struct PlayerSettingsView: View {
               }
             }
           },
-          footer: "Select a transcoding format for streaming while using Cellular. Transcoding is recommended for better compatibility."
+          footer: "Select a transcoding format for streaming while using Cellular or Low Data Mode. Transcoding is recommended for better compatibility."
         )
 
         SettingsSection(
@@ -150,7 +150,7 @@ struct PlayerSettingsView: View {
               }
             }
           },
-          footer: "Set the maximum streaming bitrate for Cellular."
+          footer: "Set the maximum streaming bitrate for Cellular and Low Data Mode."
         )
 
         SettingsSection(

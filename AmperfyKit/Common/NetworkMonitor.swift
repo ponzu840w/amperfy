@@ -118,8 +118,11 @@ final public class NetworkMonitor: NetworkMonitorFacade {
     return isConneted
   }
 
+  /// Also true on a network set to Low Data Mode, so a tethered connection marked that way is
+  /// treated like Cellular. macOS doesn't set isExpensive for Android tethering.
   public var isCellular: Bool {
-    networkPath.wrappedValue.usesInterfaceType(.cellular)
+    let path = networkPath.wrappedValue
+    return path.usesInterfaceType(.cellular) || path.isConstrained
   }
 
   public var isWifiOrEthernet: Bool {
