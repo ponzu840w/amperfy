@@ -367,6 +367,8 @@ final class SubsonicServerApi: URLCleanser, Sendable {
     switch formatPreference {
     case .mp3:
       urlComp.addQueryItem(name: "format", value: "mp3")
+    case .opus:
+      urlComp.addQueryItem(name: "format", value: "opus")
     case .raw:
       urlComp.addQueryItem(name: "format", value: "raw")
     case .serverConfig:

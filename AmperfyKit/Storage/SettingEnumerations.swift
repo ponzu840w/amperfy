@@ -116,8 +116,10 @@ public enum StreamingMaxBitratePreference: Int, CaseIterable, Sendable, Codable 
 
 // MARK: - StreamingFormatPreference
 
+// Declaration order is the order in the settings menu, the raw values are persisted.
 public enum StreamingFormatPreference: Int, CaseIterable, Sendable, Codable {
   case mp3 = 0
+  case opus = 3
   case raw = 1
   case serverConfig = 2 // omit the format to let the server decide which codec should be used
 
@@ -131,6 +133,8 @@ public enum StreamingFormatPreference: Int, CaseIterable, Sendable, Codable {
       return "RAW"
     case .serverConfig:
       return ""
+    case .opus:
+      return "OPUS"
     }
   }
 
@@ -142,6 +146,8 @@ public enum StreamingFormatPreference: Int, CaseIterable, Sendable, Codable {
       return "Raw/Original"
     case .serverConfig:
       return "Server chooses Codec"
+    case .opus:
+      return "opus"
     }
   }
 }
