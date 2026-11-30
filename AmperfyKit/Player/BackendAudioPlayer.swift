@@ -198,8 +198,10 @@ class BackendAudioPlayer: NSObject {
     return player?.duration ?? 0.0
   }
 
+  /// For Ogg streams the player only estimates the duration from a guessed bitrate and can't seek
   private var isPlayerDurationKnown: Bool {
-    let playerDuration = player?.duration ?? 0.0
+    guard let player, player.isSeekable else { return false }
+    let playerDuration = player.duration
     return playerDuration.isFinite && playerDuration > 0
   }
 
@@ -522,7 +524,10 @@ class BackendAudioPlayer: NSObject {
   }
 
   private func handleRequest(playable: AbstractPlayable) {
-    currentMetadataDuration = Double(playable.duration)
+    // playable.duration prefers the duration saved during earlier plays, which can be a wrong
+    // estimate of the player, so the server's duration goes first.
+    let serverDuration = playable.remoteDuration
+    currentMetadataDuration = Double(serverDuration > 0 ? serverDuration : playable.duration)
     currentPlayable = playable
     streamTimeOffset = 0.0
     streamRestartRequest += 1
@@ -962,7 +967,8 @@ extension BackendAudioPlayer: AudioStreaming.AudioPlayerDelegate {
       if let seekTimeWhenStarted {
         self.seekTimeWhenStarted = nil
         // the duration isn't known yet at start, restart only if transcoding is certain
-        if isSeekByStreamRestartNeeded, activeTranscodingFormat == .mp3 {
+        if isSeekByStreamRestartNeeded,
+           activeTranscodingFormat == .mp3 || activeTranscodingFormat == .opus {
           restartStream(atSecond: seekTimeWhenStarted)
         } else {
           player?.seek(to: seekTimeWhenStarted)
