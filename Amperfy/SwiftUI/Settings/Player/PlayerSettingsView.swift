@@ -205,6 +205,25 @@ struct PlayerSettingsView: View {
             """
         )
         """)
+
+        SettingsSection(
+          content: {
+            SettingsCheckBoxRow(
+              title: "Download Tracks",
+              isOn: $settings.isSongDownloadOnCellularAllowed
+            )
+            SettingsCheckBoxRow(
+              title: "Auto-cache Played Tracks",
+              isOn: $settings.isPlayedSongCachingOnCellularAllowed
+            )
+            SettingsCheckBoxRow(
+              title: "Download Artwork",
+              isOn: $settings.isArtworkDownloadOnCellularAllowed
+            )
+          },
+          footer: "Also applies in Low Data Mode. Keep off to save data on metered or slow networks.",
+          header: "Cellular"
+        )
       }
     }
     .navigationTitle("Player & Stream")

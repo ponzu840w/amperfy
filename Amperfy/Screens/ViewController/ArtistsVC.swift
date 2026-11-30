@@ -502,7 +502,7 @@ class ArtistsVC: SingleSnapshotFetchedResultsTableViewController<ArtistMO> {
         }
       }
     )
-    return UIMenu(options: [.displayInline], children: [action])
+    return UIMenu.songDownloadMenu(action: action)
   }
 
   @objc

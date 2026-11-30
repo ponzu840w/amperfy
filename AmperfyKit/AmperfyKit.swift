@@ -132,6 +132,7 @@ public class AmperKit {
         self.getMeta(accountInfo).backendApi
       },
       networkMonitor: networkMonitor,
+      settings: storage.settings,
       getPlayableDownloaderCB: { accountInfo in
         self.getMeta(accountInfo).playableDownloadManager
       },
@@ -177,6 +178,8 @@ public class AmperKit {
     playerDownloadPreparationHandler = PlayerDownloadPreparationHandler(
       playerStatus: playerData,
       queueHandler: queueHandler,
+      networkMonitor: networkMonitor,
+      settings: storage.settings,
       getPlayableDownloaderCB: { accountInfo in
         self.getMeta(accountInfo).playableDownloadManager
       }

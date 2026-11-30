@@ -66,6 +66,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
   }()
 
   public var networkMonitor: NetworkMonitorFacade { AmperKit.shared.networkMonitor }
+  public var isSongDownloadAllowed: Bool {
+    networkMonitor.isDownloadAllowed(\.isSongDownloadOnCellularAllowed, settings: storage.settings)
+  }
 
   public lazy var eventLogger: EventLogger = {
     AmperKit.shared.eventLogger

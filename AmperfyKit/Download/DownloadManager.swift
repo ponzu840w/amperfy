@@ -91,6 +91,7 @@ actor DownloadManager: NSObject, DownloadManageable {
   private let notificationHandler: EventNotificationHandler
   private let eventLogger: EventLogger
   private let settings: AmperfySettings
+  private let cellularPermission: KeyPath<UserSettings, Bool> & Sendable
   private let urlCleanser: URLCleanser
   // Account ident used to resolve the client certificate to present on mTLS challenges.
   // Immutable and Sendable, so it is safe to read from the nonisolated URLSession delegate.
@@ -114,6 +115,7 @@ actor DownloadManager: NSObject, DownloadManageable {
     getDownloadDelegateCB: @escaping GetDownloadManagerDelegateCB,
     eventLogger: EventLogger,
     settings: AmperfySettings,
+    cellularPermission: KeyPath<UserSettings, Bool> & Sendable,
     networkMonitor: NetworkMonitorFacade,
     notificationHandler: EventNotificationHandler,
     urlCleanser: URLCleanser,
@@ -128,6 +130,7 @@ actor DownloadManager: NSObject, DownloadManageable {
     self.getDownloadDelegateCB = getDownloadDelegateCB
     self.eventLogger = eventLogger
     self.settings = settings
+    self.cellularPermission = cellularPermission
     self.networkMonitor = networkMonitor
     self.notificationHandler = notificationHandler
     self.urlCleanser = urlCleanser
@@ -578,6 +581,7 @@ actor DownloadManager: NSObject, DownloadManageable {
     isRunning &&
       settings.user.isOnlineMode &&
       networkMonitor.isConnectedToNetwork &&
+      networkMonitor.isDownloadAllowed(cellularPermission, settings: settings) &&
       (!isCacheSizeLimited || !storageExceedsCacheLimit())
   }
 

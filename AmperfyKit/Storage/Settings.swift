@@ -71,6 +71,24 @@ public struct UserSettings: Sendable, Codable {
     set { _streamingFormatCellularPreference = newValue }
   }
 
+  private var _isSongDownloadOnCellularAllowed: Bool = false
+  public var isSongDownloadOnCellularAllowed: Bool {
+    get { _isSongDownloadOnCellularAllowed }
+    set { _isSongDownloadOnCellularAllowed = newValue }
+  }
+
+  private var _isPlayedSongCachingOnCellularAllowed: Bool = false
+  public var isPlayedSongCachingOnCellularAllowed: Bool {
+    get { _isPlayedSongCachingOnCellularAllowed }
+    set { _isPlayedSongCachingOnCellularAllowed = newValue }
+  }
+
+  private var _isArtworkDownloadOnCellularAllowed: Bool = false
+  public var isArtworkDownloadOnCellularAllowed: Bool {
+    get { _isArtworkDownloadOnCellularAllowed }
+    set { _isArtworkDownloadOnCellularAllowed = newValue }
+  }
+
   private var _cacheTranscodingFormatPreference: CacheTranscodingFormatPreference = .defaultValue
   public var cacheTranscodingFormatPreference: CacheTranscodingFormatPreference {
     get { _cacheTranscodingFormatPreference }

@@ -492,6 +492,17 @@ extension UICollectionViewCell {
 }
 
 extension UIMenu {
+  /// The surrounding menu is built when the view appears, the network can change before it opens
+  static func songDownloadMenu(action: UIAction) -> UIMenu {
+    UIMenu(options: [.displayInline], children: [
+      UIDeferredMenuElement.uncached { completion in
+        let isAllowed = (UIApplication.shared.delegate as! AppDelegate).isSongDownloadAllowed
+        action.attributes = isAllowed ? [] : .disabled
+        completion([action])
+      },
+    ])
+  }
+
   /// rebuilds menu on every access
   static func lazyMenu(
     title: String = "",

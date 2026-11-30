@@ -57,6 +57,12 @@ final class Settings: ObservableObject {
   @Published
   var isPlayerAutoCachePlayedItems = false
   @Published
+  var isSongDownloadOnCellularAllowed = false
+  @Published
+  var isPlayedSongCachingOnCellularAllowed = false
+  @Published
+  var isArtworkDownloadOnCellularAllowed = false
+  @Published
   var isScrobbleStreamedItems = false
   @Published
   var isPlaybackStartOnlyOnPlay = false

@@ -704,7 +704,11 @@ class EntityPreviewActionBuilder {
   }
 
   private func createDownloadAction() -> UIAction {
-    UIAction(title: "Download", image: .download) { action in
+    UIAction(
+      title: "Download",
+      image: .download,
+      attributes: appDelegate.isSongDownloadAllowed ? [] : .disabled
+    ) { action in
       if !self.entityPlayables.isEmpty,
          let accountInfo = self.entityPlayables.first?.account?.info {
         self.appDelegate.getMeta(accountInfo).playableDownloadManager

@@ -35,6 +35,16 @@ public protocol NetworkMonitorFacade: Sendable {
   var isWifiOrEthernet: Bool { get }
 }
 
+extension NetworkMonitorFacade {
+  public func isDownloadAllowed(
+    _ cellularPermission: KeyPath<UserSettings, Bool>,
+    settings: AmperfySettings
+  )
+    -> Bool {
+    !isCellular || settings.user[keyPath: cellularPermission]
+  }
+}
+
 // MARK: - NetworkMonitor
 
 final public class NetworkMonitor: NetworkMonitorFacade {
@@ -57,6 +67,7 @@ final public class NetworkMonitor: NetworkMonitorFacade {
 
   private func updateNetworkPath(newPath: NWPath) async {
     let isConnectedBeforeChange = isConnectedToNetwork
+    let isCellularBeforeChange = isCellular
     networkPath.wrappedValue = newPath
     let isConnectedAfterChange = isConnectedToNetwork
 
@@ -94,7 +105,8 @@ final public class NetworkMonitor: NetworkMonitorFacade {
       )
     }
 
-    if isConnectedBeforeChange != isConnectedAfterChange {
+    // Downloads depend on Cellular too, see isDownloadAllowed
+    if isConnectedBeforeChange != isConnectedAfterChange || isCellularBeforeChange != isCellular {
       await notificationHandler.post(
         name: .networkStatusChanged,
         object: self,

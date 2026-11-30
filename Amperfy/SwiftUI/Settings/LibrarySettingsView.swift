@@ -222,6 +222,7 @@ struct LibrarySettingsView: View {
             SettingsButtonRow(title: "Download all songs in library") {
               isShowDownloadSongsAlert = true
             }
+            .disabled(!appDelegate.isSongDownloadAllowed)
             .alert(isPresented: $isShowDownloadSongsAlert) {
               Alert(
                 title: Text("Download all songs in library"),

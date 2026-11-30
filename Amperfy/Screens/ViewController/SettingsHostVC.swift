@@ -195,6 +195,24 @@ class SettingsHostVC: UIViewController {
       self.appDelegate.player.isAutoCachePlayedItems = newValue
     }))
 
+    settings.isSongDownloadOnCellularAllowed = appDelegate.storage.settings.user
+      .isSongDownloadOnCellularAllowed
+    changesAgent.append(settings.$isSongDownloadOnCellularAllowed.sink(receiveValue: { newValue in
+      self.appDelegate.storage.settings.user.isSongDownloadOnCellularAllowed = newValue
+    }))
+    settings.isPlayedSongCachingOnCellularAllowed = appDelegate.storage.settings.user
+      .isPlayedSongCachingOnCellularAllowed
+    changesAgent
+      .append(settings.$isPlayedSongCachingOnCellularAllowed.sink(receiveValue: { newValue in
+        self.appDelegate.storage.settings.user.isPlayedSongCachingOnCellularAllowed = newValue
+      }))
+    settings.isArtworkDownloadOnCellularAllowed = appDelegate.storage.settings.user
+      .isArtworkDownloadOnCellularAllowed
+    changesAgent
+      .append(settings.$isArtworkDownloadOnCellularAllowed.sink(receiveValue: { newValue in
+        self.appDelegate.storage.settings.user.isArtworkDownloadOnCellularAllowed = newValue
+      }))
+
     settings.isPlaybackStartOnlyOnPlay = appDelegate.storage.settings.user.isPlaybackStartOnlyOnPlay
     changesAgent.append(settings.$isPlaybackStartOnlyOnPlay.sink(receiveValue: { newValue in
       self.appDelegate.storage.settings.user.isPlaybackStartOnlyOnPlay = newValue

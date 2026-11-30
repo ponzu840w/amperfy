@@ -390,6 +390,7 @@ class MusicPlayerTest: XCTestCase {
       eventLogger: eventLogger,
       getBackendApiCB: { accountInfo in self.backendApi },
       networkMonitor: networkMonitor,
+      settings: storage.settings,
       getPlayableDownloaderCB: { accountInfo in self.songDownloader },
       cacheProxy: library,
       userStatistics: userStatistics

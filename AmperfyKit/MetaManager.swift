@@ -148,6 +148,7 @@ public class MetaManager {
       getDownloadDelegateCB: getDownloadDelegateCB,
       eventLogger: eventLogger,
       settings: storage.settings,
+      cellularPermission: \.isSongDownloadOnCellularAllowed,
       networkMonitor: networkMonitor,
       notificationHandler: notificationHandler,
       urlCleanser: backendApi,
@@ -195,6 +196,7 @@ public class MetaManager {
       getDownloadDelegateCB: getDownloadDelegateCB,
       eventLogger: eventLogger,
       settings: storage.settings,
+      cellularPermission: \.isArtworkDownloadOnCellularAllowed,
       networkMonitor: networkMonitor,
       notificationHandler: notificationHandler,
       urlCleanser: backendApi,
@@ -212,6 +214,11 @@ public class MetaManager {
         let artworkDownloadSetting = await self.settings.accounts.getSetting(accountInfo).read
           .artworkDownloadSetting
         guard artworkDownloadSetting != .never else { return [DownloadElementInfo]() }
+        // A request on Cellular would wait in the queue and run on WiFi with all others at once
+        guard await self.networkMonitor.isDownloadAllowed(
+          \.isArtworkDownloadOnCellularAllowed,
+          settings: self.settings
+        ) else { return [DownloadElementInfo]() }
         guard artworkDownloadSetting != .updateOncePerSession else { return artworkDownloadInfos }
 
         let dlInfos = try? await self.asyncStorage.performAndGet { asyncCompanion in

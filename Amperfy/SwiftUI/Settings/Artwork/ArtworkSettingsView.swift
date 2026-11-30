@@ -120,6 +120,10 @@ struct ArtworkSettingsView: View {
             SettingsButtonRow(title: "Download all artworks in library") {
               isShowDownloadArtworksAlert = true
             }
+            .disabled(!appDelegate.networkMonitor.isDownloadAllowed(
+              \.isArtworkDownloadOnCellularAllowed,
+              settings: appDelegate.storage.settings
+            ))
             .alert(isPresented: $isShowDownloadArtworksAlert) {
               Alert(
                 title: Text("Download all artworks in library"),

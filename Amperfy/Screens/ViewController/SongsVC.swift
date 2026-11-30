@@ -506,7 +506,7 @@ class SongsVC: SingleFetchedResultsTableViewController<SongMO> {
         }
       }
     )
-    return UIMenu(options: [.displayInline], children: [action])
+    return UIMenu.songDownloadMenu(action: action)
   }
 
   @objc

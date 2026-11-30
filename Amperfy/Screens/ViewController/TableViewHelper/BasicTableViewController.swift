@@ -252,6 +252,7 @@ class BasicTableViewController: KeyCommandTableViewController {
         containable: containable,
         isOfflineMode: appDelegate.storage.settings.user.isOfflineMode
       ) { continue }
+      if actionType == .download, !appDelegate.isSongDownloadAllowed { continue }
       let buttonColor = Self.swipeButtonColors.element(at: createdActionsIndex) ?? Self
         .swipeButtonColors.last!
       actions.append(createSwipeAction(

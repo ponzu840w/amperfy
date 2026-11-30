@@ -248,6 +248,7 @@ class DownloadTest: XCTestCase {
       getDownloadDelegateCB: { delegate },
       eventLogger: eventLogger,
       settings: storage.settings,
+      cellularPermission: \.isSongDownloadOnCellularAllowed,
       networkMonitor: MOCK_NetworkMonitor(),
       notificationHandler: EventNotificationHandler(),
       urlCleanser: MOCK_BackendApi(),

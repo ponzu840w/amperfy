@@ -81,6 +81,7 @@ class BackendAudioPlayer: NSObject {
   private let createAudioStreamingPlayerCB: CreateAudioStreamingPlayerCallback
   private let eventLogger: EventLogger
   private let networkMonitor: NetworkMonitorFacade
+  private let settings: AmperfySettings
   private let updateElapsedTimeInterval = CMTime(
     seconds: 1.0,
     preferredTimescale: CMTimeScale(NSEC_PER_SEC)
@@ -130,6 +131,11 @@ class BackendAudioPlayer: NSObject {
 
   public var isOfflineMode: Bool = false
   public var isAutoCachePlayedItems: Bool = true
+  private var isAutoCacheAllowed: Bool {
+    isAutoCachePlayedItems &&
+      networkMonitor.isDownloadAllowed(\.isPlayedSongCachingOnCellularAllowed, settings: settings)
+  }
+
   public var nextPlayablePreloadCB: NextPlayablePreloadCallback?
   public var triggerReinsertPlayableCB: TriggerReinsertPlayableCallback?
   public private(set) var isPlaying: Bool = false
@@ -230,6 +236,7 @@ class BackendAudioPlayer: NSObject {
     eventLogger: EventLogger,
     getBackendApiCB: @escaping GetBackendApiCallback,
     networkMonitor: NetworkMonitorFacade,
+    settings: AmperfySettings,
     getPlayableDownloaderCB: @escaping GetPlayableDownloadManagerCallback,
     cacheProxy: PlayableFileCachable,
     userStatistics: UserStatistics
@@ -238,6 +245,7 @@ class BackendAudioPlayer: NSObject {
     self.audioSessionHandler = audioSessionHandler
     self.getBackendApiCB = getBackendApiCB
     self.networkMonitor = networkMonitor
+    self.settings = settings
     self.eventLogger = eventLogger
     self.getPlayableDownloaderCB = getPlayableDownloaderCB
     self.cacheProxy = cacheProxy
@@ -296,7 +304,7 @@ class BackendAudioPlayer: NSObject {
           Task { @MainActor in
             do {
               try await insertStreamPlayable(playable: nextPreloadedPlayable, queueType: .queue)
-              if self.isAutoCachePlayedItems, nextPreloadedPlayable.isDownloadAvailable,
+              if self.isAutoCacheAllowed, nextPreloadedPlayable.isDownloadAvailable,
                  let accountInfo = nextPreloadedPlayable.account?.info {
                 self.getPlayableDownloaderCB(accountInfo).download(object: nextPreloadedPlayable)
               }
@@ -608,7 +616,7 @@ class BackendAudioPlayer: NSObject {
           applyReplayGain()
           try await insertStreamPlayable(playable: playable)
           isPlaying = shouldPlaybackStart
-          if self.isAutoCachePlayedItems, !playable.isRadio,
+          if self.isAutoCacheAllowed, !playable.isRadio,
              let accountInfo = playable.account?.info {
             self.getPlayableDownloaderCB(accountInfo).download(object: playable)
           }

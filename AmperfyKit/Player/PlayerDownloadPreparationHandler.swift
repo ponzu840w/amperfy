@@ -29,15 +29,21 @@ public class PlayerDownloadPreparationHandler {
 
   private var playerStatus: PlayerStatusPersistent
   private var queueHandler: PlayQueueHandler
+  private let networkMonitor: NetworkMonitorFacade
+  private let settings: AmperfySettings
   private var getPlayableDownloaderCB: GetPlayableDownloadManagerCallback
 
   init(
     playerStatus: PlayerStatusPersistent,
     queueHandler: PlayQueueHandler,
+    networkMonitor: NetworkMonitorFacade,
+    settings: AmperfySettings,
     getPlayableDownloaderCB: @escaping GetPlayableDownloadManagerCallback
   ) {
     self.playerStatus = playerStatus
     self.queueHandler = queueHandler
+    self.networkMonitor = networkMonitor
+    self.settings = settings
     self.getPlayableDownloaderCB = getPlayableDownloaderCB
   }
 
@@ -76,7 +82,11 @@ public class PlayerDownloadPreparationHandler {
 
 extension PlayerDownloadPreparationHandler: MusicPlayable {
   public func didStartPlayingFromBeginning() {
-    if playerStatus.isAutoCachePlayedItems {
+    let isCachingAllowed = networkMonitor.isDownloadAllowed(
+      \.isPlayedSongCachingOnCellularAllowed,
+      settings: settings
+    )
+    if playerStatus.isAutoCachePlayedItems, isCachingAllowed {
       preDownloadNextItems()
     }
   }
