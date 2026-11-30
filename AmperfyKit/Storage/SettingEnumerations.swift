@@ -123,7 +123,7 @@ public enum StreamingFormatPreference: Int, CaseIterable, Sendable, Codable {
   case raw = 1
   case serverConfig = 2 // omit the format to let the server decide which codec should be used
 
-  public static let defaultValue: StreamingFormatPreference = .mp3
+  public static let defaultValue: StreamingFormatPreference = .opus
 
   public var shortInfo: String {
     switch self {
@@ -141,13 +141,13 @@ public enum StreamingFormatPreference: Int, CaseIterable, Sendable, Codable {
   public var description: String {
     switch self {
     case .mp3:
-      return "mp3 (default)"
+      return "mp3"
     case .raw:
       return "Raw/Original"
     case .serverConfig:
       return "Server chooses Codec"
     case .opus:
-      return "opus"
+      return "opus (default)"
     }
   }
 }
