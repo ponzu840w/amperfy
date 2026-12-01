@@ -786,6 +786,8 @@ final class AmpacheXmlServerApi: URLCleanser, Sendable {
     switch settings.user.cacheTranscodingFormatPreference {
     case .mp3:
       urlComp.addQueryItem(name: "format", value: "mp3")
+    case .opus:
+      urlComp.addQueryItem(name: "format", value: "opus")
     default:
       urlComp.addQueryItem(name: "format", value: "raw")
     }

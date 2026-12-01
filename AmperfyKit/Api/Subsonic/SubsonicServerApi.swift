@@ -338,6 +338,10 @@ final class SubsonicServerApi: URLCleanser, Sendable {
       urlComp.addQueryItem(name: "format", value: "mp3")
       let url = try createUrl(from: urlComp)
       return url
+    case .opus:
+      var urlComp = try createAuthApiUrlComponent(version: version, forAction: "stream", id: apiId)
+      urlComp.addQueryItem(name: "format", value: "opus")
+      return try createUrl(from: urlComp)
     case .serverConfig:
       let urlComp = try createAuthApiUrlComponent(version: version, forAction: "stream", id: apiId)
       // let the server decide which format to use

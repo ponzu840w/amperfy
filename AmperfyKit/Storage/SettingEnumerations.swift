@@ -323,9 +323,11 @@ public enum ThemePreference: Int, CaseIterable, Sendable, Codable {
 
 // MARK: - CacheTranscodingFormatPreference
 
+// Declaration order is the order in the settings menu, the raw values are persisted.
 public enum CacheTranscodingFormatPreference: Int, CaseIterable, Sendable, Codable {
   case raw = 0
   case mp3 = 1
+  case opus = 3
   case serverConfig = 2 // omit the format to let the server decide which codec should be used
 
   public static let defaultValue: CacheTranscodingFormatPreference = .mp3
@@ -334,6 +336,8 @@ public enum CacheTranscodingFormatPreference: Int, CaseIterable, Sendable, Codab
     switch self {
     case .mp3:
       return "mp3 (default)"
+    case .opus:
+      return "opus"
     case .raw:
       return "Raw/Original"
     case .serverConfig:
