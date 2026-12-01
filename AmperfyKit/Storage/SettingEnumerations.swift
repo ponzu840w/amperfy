@@ -330,14 +330,14 @@ public enum CacheTranscodingFormatPreference: Int, CaseIterable, Sendable, Codab
   case opus = 3
   case serverConfig = 2 // omit the format to let the server decide which codec should be used
 
-  public static let defaultValue: CacheTranscodingFormatPreference = .mp3
+  public static let defaultValue: CacheTranscodingFormatPreference = .opus
 
   public var description: String {
     switch self {
     case .mp3:
-      return "mp3 (default)"
+      return "mp3"
     case .opus:
-      return "opus"
+      return "opus (default)"
     case .raw:
       return "Raw/Original"
     case .serverConfig:
