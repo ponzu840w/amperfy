@@ -859,6 +859,7 @@ class BackendAudioPlayer: NSObject {
   /// Where to keep the stream. Auto-caching downloads a played song a second time, in the cache
   /// format. When that is the streaming format without a bitrate limit, the stream itself becomes
   /// the cached file instead, or the download starts if the stream doesn't arrive completely.
+  /// Otherwise the stream cache keeps the stream, unless the download runs right away.
   private func streamRecording(
     for playable: AbstractPlayable,
     format: StreamingFormatPreference,
@@ -872,30 +873,40 @@ class BackendAudioPlayer: NSObject {
             maxBitrate: maxBitrate
           )
     else { return nil }
-    guard isAutoCacheAllowed else {
-      let limit = settings.user.streamCacheSizeLimit
-      guard limit > 0 else { return nil }
-      StreamCache.shared.trim(toBytes: limit)
-      return StreamRecording(url: url, ended: nil)
+    if let mimeType = cacheMimeType(ofStreamIn: format, maxBitrate: maxBitrate),
+       let accountInfo = playable.account?.info {
+      let box = MainActorBox(value: playable)
+      return StreamRecording(url: url) { @Sendable [weak self] isKept in
+        Task { @MainActor in
+          guard let self else { return }
+          let downloader = self.getPlayableDownloaderCB(accountInfo)
+          if isKept {
+            downloader.importFile(url, mimeType: mimeType, for: box.value)
+          } else {
+            downloader.download(object: box.value)
+          }
+        }
+      }
     }
-    let mimeType: String? = switch (format, settings.user.cacheTranscodingFormatPreference) {
+    let isDownloadedRightAway = isAutoCacheAllowed &&
+      networkMonitor.isDownloadAllowed(\.isSongDownloadOnCellularAllowed, settings: settings)
+    let limit = settings.user.streamCacheSizeLimit
+    guard !isDownloadedRightAway, limit > 0 else { return nil }
+    StreamCache.shared.trim(toBytes: limit)
+    return StreamRecording(url: url, ended: nil)
+  }
+
+  /// The type of the cached file if a stream in this format becomes the cached file
+  private func cacheMimeType(
+    ofStreamIn format: StreamingFormatPreference,
+    maxBitrate: StreamingMaxBitratePreference
+  )
+    -> String? {
+    guard isAutoCacheAllowed, maxBitrate == .noLimit else { return nil }
+    return switch (format, settings.user.cacheTranscodingFormatPreference) {
     case (.opus, .opus): "audio/ogg"
     case (.mp3, .mp3): "audio/mpeg"
     default: nil
-    }
-    guard maxBitrate == .noLimit, let mimeType, let accountInfo = playable.account?.info
-    else { return nil }
-    let box = MainActorBox(value: playable)
-    return StreamRecording(url: url) { @Sendable [weak self] isKept in
-      Task { @MainActor in
-        guard let self else { return }
-        let downloader = self.getPlayableDownloaderCB(accountInfo)
-        if isKept {
-          downloader.importFile(url, mimeType: mimeType, for: box.value)
-        } else {
-          downloader.download(object: box.value)
-        }
-      }
     }
   }
 
