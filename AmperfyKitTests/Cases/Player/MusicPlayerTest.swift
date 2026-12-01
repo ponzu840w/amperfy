@@ -65,10 +65,12 @@ class MOCK_AudioStreamingPlayer: AudioStreamingPlayer {
   }
 
   private var playedUrl = ""
+  private(set) var playCount = 0
   private(set) var queuedUrls = [URL]()
 
   override func play(url: URL) {
     Self.delegateBackup = delegate
+    playCount += 1
     mockElapsedTime = 0.0
     isPlaying = true
     isStopped = false
@@ -904,6 +906,18 @@ class MusicPlayerTest: XCTestCase {
     XCTAssertEqual(testPlayer.currentlyPlaying, songToDownload)
     XCTAssertTrue(testPlayer.isPlaying)
     XCTAssertEqual(testPlayer.playType, .stream)
+    withExtendedLifetime(adapter) {}
+  }
+
+  func testSkip_LastSecondsOfTheFirstSong_ReplacesItWithThePreloadedSong() {
+    let adapter = createPlayerNotificationAdapter(isOfflineModeStored: false)
+    playCachedSongIntoItsLastSeconds(followedBy: songToDownload)
+    waitForPreloadCheck()
+    XCTAssertEqual(mockAudioStreamingPlayer.queuedUrls.count, 1)
+    testPlayer.playNext()
+    waitForPreloadCheck()
+    XCTAssertEqual(testPlayer.currentlyPlaying, songToDownload)
+    XCTAssertEqual(mockAudioStreamingPlayer.playCount, 2)
     withExtendedLifetime(adapter) {}
   }
 

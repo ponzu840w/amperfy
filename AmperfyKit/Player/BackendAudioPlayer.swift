@@ -532,9 +532,13 @@ class BackendAudioPlayer: NSObject {
     streamTimeOffset = 0.0
     streamRestartRequest += 1
     shouldPlayAfterStreamRestart = nil
+    // The player moves on to the preloaded item by itself only when the item before it finished.
+    // A request while that item still plays, e.g. a skip, has to replace it.
+    let isPreviousFinished = isPreviousPlaylableFinshed
+    isPreviousPlaylableFinshed = false
     // offline, a stream preloaded before the switch only plays if the song was downloaded since,
     // like a song that is already streaming; otherwise the player stops at it
-    if isPreviousPlaylableFinshed, let nextPreloadedPlayable = nextPreloadedPlayable,
+    if isPreviousFinished, let nextPreloadedPlayable = nextPreloadedPlayable,
        nextPreloadedPlayable == playable, nextPreloadedPlayable.isCached || !isOfflineMode {
       // Do nothing next preloaded playable has already been queued to player
       os_log(.default, "Play Preloaded: %s", nextPreloadedPlayable.displayString)
@@ -546,7 +550,6 @@ class BackendAudioPlayer: NSObject {
       perloadedStreamingBitrate = nil
       activeTranscodingFormat = preloadTranscodingFormat
       preloadTranscodingFormat = nil
-      isPreviousPlaylableFinshed = false
       currentReplayGainValue = nextPreloadedPlayable.replayGainTrackGain
       applyReplayGain()
       self.nextPreloadedPlayable = nil
