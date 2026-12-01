@@ -44,6 +44,10 @@ public protocol DownloadManageable {
   func download(object: Downloadable)
   @MainActor
   func download(objects: [Downloadable])
+  /// Takes a file that arrived another way, e.g. a stream the player saved, as the download of
+  /// `object`. The file is moved.
+  @MainActor
+  func importFile(_ fileURL: URL, mimeType: String, for object: Downloadable)
   @MainActor
   func removeFinishedDownload(for object: Downloadable)
   @MainActor

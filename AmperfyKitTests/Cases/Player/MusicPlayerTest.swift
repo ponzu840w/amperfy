@@ -98,11 +98,21 @@ class MOCK_AudioStreamingPlayer: AudioStreamingPlayer {
     queuedUrls.append(url)
   }
 
-  override func play(url: URL, headers: [String: String], recordingTo recordingURL: URL) {
+  override func play(
+    url: URL,
+    headers: [String: String],
+    recordingTo recordingURL: URL,
+    recordingEnded: ((Bool) -> ())? = nil
+  ) {
     play(url: url)
   }
 
-  override func queue(url: URL, headers: [String: String], recordingTo recordingURL: URL) {
+  override func queue(
+    url: URL,
+    headers: [String: String],
+    recordingTo recordingURL: URL,
+    recordingEnded: ((Bool) -> ())? = nil
+  ) {
     queue(url: url)
   }
 
@@ -146,6 +156,7 @@ class MOCK_SongDownloader: DownloadManageable {
   func setBackgroundFetchCompletionHandler(_ newValue: AmperfyKit.CompleteHandlerBlock?) {}
   func download(object: Downloadable) { downloadables.append(object) }
   func download(objects: [Downloadable]) { downloadables.append(contentsOf: objects) }
+  func importFile(_ fileURL: URL, mimeType: String, for object: Downloadable) {}
   func removeFinishedDownload(for object: Downloadable) {}
   func removeFinishedDownload(for objects: [Downloadable]) {}
   func clearFinishedDownloads() {}

@@ -63,6 +63,22 @@ public typealias CreateAudioStreamingPlayerCallback = () -> AudioStreamingPlayer
 public typealias TriggerReinsertPlayableCallback = @MainActor () -> ()
 typealias NextPlayablePreloadCallback = () -> AbstractPlayable?
 
+// MARK: - StreamRecording
+
+/// Where the player saves a stream, and what happens when the recording ends
+struct StreamRecording {
+  let url: URL
+  /// Called on the player's queue, with true if the file was saved
+  let ended: (@Sendable (Bool) -> ())?
+}
+
+// MARK: - MainActorBox
+
+/// Takes a main actor object through a callback on another queue, back to the main actor
+private struct MainActorBox<Value>: @unchecked Sendable {
+  let value: Value
+}
+
 // MARK: - BackendAudioQueueType
 
 enum BackendAudioQueueType {
@@ -315,8 +331,12 @@ class BackendAudioPlayer: NSObject {
         } else {
           Task { @MainActor in
             do {
-              try await insertStreamPlayable(playable: nextPreloadedPlayable, queueType: .queue)
-              if self.isAutoCacheAllowed, nextPreloadedPlayable.isDownloadAvailable,
+              let isStreamCached = try await insertStreamPlayable(
+                playable: nextPreloadedPlayable,
+                queueType: .queue
+              )
+              if !isStreamCached, self.isAutoCacheAllowed,
+                 nextPreloadedPlayable.isDownloadAvailable,
                  let accountInfo = nextPreloadedPlayable.account?.info {
                 self.getPlayableDownloaderCB(accountInfo).download(object: nextPreloadedPlayable)
               }
@@ -644,9 +664,9 @@ class BackendAudioPlayer: NSObject {
         do {
           currentReplayGainValue = playable.replayGainTrackGain
           applyReplayGain()
-          try await insertStreamPlayable(playable: playable)
+          let isStreamCached = try await insertStreamPlayable(playable: playable)
           isPlaying = shouldPlaybackStart
-          if self.isAutoCacheAllowed, !playable.isRadio,
+          if !isStreamCached, self.isAutoCacheAllowed, !playable.isRadio,
              let accountInfo = playable.account?.info {
             self.getPlayableDownloaderCB(accountInfo).download(object: playable)
           }
@@ -734,11 +754,14 @@ class BackendAudioPlayer: NSObject {
     insert(playable: playable, withUrl: fileURL, queueType: queueType)
   }
 
+  /// - Returns: true if the stream becomes the cached file, see `streamRecording`
   @MainActor
+  @discardableResult
   private func insertStreamPlayable(
     playable: AbstractPlayable,
     queueType: BackendAudioQueueType = .play
-  ) async throws {
+  ) async throws
+    -> Bool {
     let streamingMaxBitrate = streamingMaxBitrates.getActive(networkMonitor: networkMonitor)
     let streamingTranscodingFormat = streamingTranscodings.getActive(networkMonitor: networkMonitor)
     var httpHeaders: [String: String] = [:]
@@ -782,7 +805,7 @@ class BackendAudioPlayer: NSObject {
     let request = streamRestartRequest
     let streamUrl = try await provideUrl()
     // a preload requested before a stream restart would be queued behind the new stream
-    guard queueType == .play || request == streamRestartRequest else { return }
+    guard queueType == .play || request == streamRestartRequest else { return false }
 
     if queueType == .play {
       os_log(
@@ -800,18 +823,20 @@ class BackendAudioPlayer: NSObject {
       )
     }
     if playable.isSong { userStatistics.playedSong(isPlayedFromCache: false) }
+    let recording = streamRecording(
+      for: playable,
+      format: streamingTranscodingFormat,
+      maxBitrate: streamingMaxBitrate
+    )
     insert(
       playable: playable,
       withUrl: streamUrl,
       streamingMaxBitrate: streamingMaxBitrate,
       queueType: queueType,
       httpHeaders: httpHeaders,
-      recordingURL: streamRecordingURL(
-        for: playable,
-        format: streamingTranscodingFormat,
-        maxBitrate: streamingMaxBitrate
-      )
+      recording: recording
     )
+    return recording?.ended != nil
   }
 
   /// A stream kept in the stream cache: in the current streaming format and bitrate, or in any
@@ -831,23 +856,47 @@ class BackendAudioPlayer: NSObject {
     return url
   }
 
-  /// Where to keep a stream that auto-caching won't keep
-  private func streamRecordingURL(
+  /// Where to keep the stream. Auto-caching downloads a played song a second time, in the cache
+  /// format. When that is the streaming format without a bitrate limit, the stream itself becomes
+  /// the cached file instead, or the download starts if the stream doesn't arrive completely.
+  private func streamRecording(
     for playable: AbstractPlayable,
     format: StreamingFormatPreference,
     maxBitrate: StreamingMaxBitratePreference
   )
-    -> URL? {
-    let limit = settings.user.streamCacheSizeLimit
-    guard limit > 0, !playable.isRadio, !isAutoCacheAllowed,
+    -> StreamRecording? {
+    guard !playable.isRadio,
           let url = StreamCache.shared.fileURL(
             for: playable,
             format: format,
             maxBitrate: maxBitrate
           )
     else { return nil }
-    StreamCache.shared.trim(toBytes: limit)
-    return url
+    guard isAutoCacheAllowed else {
+      let limit = settings.user.streamCacheSizeLimit
+      guard limit > 0 else { return nil }
+      StreamCache.shared.trim(toBytes: limit)
+      return StreamRecording(url: url, ended: nil)
+    }
+    let mimeType: String? = switch (format, settings.user.cacheTranscodingFormatPreference) {
+    case (.opus, .opus): "audio/ogg"
+    case (.mp3, .mp3): "audio/mpeg"
+    default: nil
+    }
+    guard maxBitrate == .noLimit, let mimeType, let accountInfo = playable.account?.info
+    else { return nil }
+    let box = MainActorBox(value: playable)
+    return StreamRecording(url: url) { @Sendable [weak self] isKept in
+      Task { @MainActor in
+        guard let self else { return }
+        let downloader = self.getPlayableDownloaderCB(accountInfo)
+        if isKept {
+          downloader.importFile(url, mimeType: mimeType, for: box.value)
+        } else {
+          downloader.download(object: box.value)
+        }
+      }
+    }
   }
 
   private func insert(
@@ -856,7 +905,7 @@ class BackendAudioPlayer: NSObject {
     streamingMaxBitrate: StreamingMaxBitratePreference = .noLimit,
     queueType: BackendAudioQueueType,
     httpHeaders: [String: String] = [:],
-    recordingURL: URL? = nil
+    recording: StreamRecording? = nil
   ) {
     if queueType == .play {
       seekTimeWhenStarted = nil
@@ -874,16 +923,15 @@ class BackendAudioPlayer: NSObject {
       asset: asset,
       queueType: queueType,
       httpHeaders: httpHeaders,
-      recordingURL: recordingURL
+      recording: recording
     )
   }
 
-  /// - Parameter recordingURL: where to keep the stream once all of it has arrived
   private func playInPlayer(
     asset: AVURLAsset?,
     queueType: BackendAudioQueueType,
     httpHeaders: [String: String] = [:],
-    recordingURL: URL? = nil
+    recording: StreamRecording? = nil
   ) {
     guard let asset = asset else {
       clearPlayer()
@@ -896,8 +944,13 @@ class BackendAudioPlayer: NSObject {
     switch queueType {
     case .play:
       currentPreparedUrl = asset.url.absoluteString
-      if let recordingURL {
-        player?.play(url: asset.url, headers: headers, recordingTo: recordingURL)
+      if let recording {
+        player?.play(
+          url: asset.url,
+          headers: headers,
+          recordingTo: recording.url,
+          recordingEnded: recording.ended
+        )
       } else if headers.isEmpty {
         player?.play(url: asset.url)
       } else {
@@ -905,8 +958,13 @@ class BackendAudioPlayer: NSObject {
       }
     case .queue:
       nextPreloadedUrl = asset.url.absoluteString
-      if let recordingURL {
-        player?.queue(url: asset.url, headers: headers, recordingTo: recordingURL)
+      if let recording {
+        player?.queue(
+          url: asset.url,
+          headers: headers,
+          recordingTo: recording.url,
+          recordingEnded: recording.ended
+        )
       } else if headers.isEmpty {
         player?.queue(url: asset.url)
       } else {

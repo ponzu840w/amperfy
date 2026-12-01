@@ -230,6 +230,41 @@ actor DownloadManager: NSObject, DownloadManageable {
   }
 
   @MainActor
+  func importFile(_ fileURL: URL, mimeType: String, for object: Downloadable) {
+    guard !isCheckForCachedNeeded || !object.isCached,
+          let downloadInfo = object.threadSafeInfo else { return }
+    let uniqueID = object.uniqueID
+    Task {
+      await importDownloadedFile(
+        fileURL,
+        mimeType: mimeType,
+        info: downloadInfo,
+        uniqueID: uniqueID
+      )
+    }
+  }
+
+  private func importDownloadedFile(
+    _ fileURL: URL,
+    mimeType: String,
+    info: DownloadElementInfo,
+    uniqueID: String
+  ) async {
+    guard !isCacheSizeLimited || !storageExceedsCacheLimit() else { return }
+    await getDownloadDelegateCB().completedDownload(
+      downloadInfo: info,
+      fileURL: fileURL,
+      fileMimeType: mimeType,
+      storage: storage
+    )
+    await notificationHandler.post(
+      name: .downloadFinishedSuccess,
+      object: self,
+      userInfo: DownloadNotification(id: uniqueID).asNotificationUserInfo
+    )
+  }
+
+  @MainActor
   func download(objects: [Downloadable]) {
     let downloadObjects = objects.filter { !isCheckForCachedNeeded || !$0.isCached }
       .compactMap { $0.threadSafeInfo }
