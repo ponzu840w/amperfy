@@ -62,6 +62,8 @@ struct LibrarySettingsView: View {
   var cacheSelection = ["0", " MB"]
   @State
   var autoSyncProgressText = ""
+  @State
+  var streamCacheSize = ""
 
   @State
   var isShowDeleteCacheAlert = false
@@ -75,7 +77,21 @@ struct LibrarySettingsView: View {
       stride(from: 110, through: 975, by: 25).map { $0.description }
   )
 
+  private static let streamCacheSizeLimits = [
+    0,
+    256_000_000,
+    512_000_000,
+    1_000_000_000,
+    2_000_000_000,
+    5_000_000_000,
+  ]
+
+  private static func streamCacheSizeLimitText(_ bytes: Int) -> String {
+    bytes > 0 ? Int64(bytes).asByteString : "Off"
+  }
+
   private func updateValues() {
+    streamCacheSize = Int64(StreamCache.shared.size).asByteString
     Task { @MainActor in do {
       guard let activeAccountInfo = settings.activeAccountInfo else { return }
       let accountObjectId = appDelegate.storage.main.library
@@ -271,6 +287,29 @@ struct LibrarySettingsView: View {
             }
           }
         }, header: "Cache")
+
+        SettingsSection(
+          content: {
+            SettingsRow(title: "Size Limit") {
+              Menu(Self.streamCacheSizeLimitText(settings.streamCacheSizeLimit)) {
+                ForEach(Self.streamCacheSizeLimits, id: \.self) { bytes in
+                  Button(Self.streamCacheSizeLimitText(bytes)) {
+                    settings.streamCacheSizeLimit = bytes
+                  }
+                }
+              }
+            }
+            SettingsRow(title: "Size") {
+              SecondaryText(streamCacheSize)
+            }
+            SettingsButtonRow(title: "Delete stream cache", actionType: .destructive) {
+              StreamCache.shared.clear()
+              updateValues()
+            }
+          },
+          footer: "Keeps fully streamed songs to replay them without using data. Oldest are deleted first.",
+          header: "Stream Cache"
+        )
       }
     }
     .navigationTitle("Library")

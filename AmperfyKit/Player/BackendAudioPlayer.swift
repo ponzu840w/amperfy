@@ -293,13 +293,25 @@ class BackendAudioPlayer: NSObject {
       let remainingTime = duration - elapsedTime
       if remainingTime > 0, remainingTime < 10 {
         // offline, a song that is not downloaded isn't preloaded: going online preloads its stream
-        guard let nextPreloadedPlayable = nextPlayablePreloadCB?(),
-              nextPreloadedPlayable.isCached || !isOfflineMode
+        guard let nextPreloadedPlayable = nextPlayablePreloadCB?() else { return }
+        let streamCacheURL = nextPreloadedPlayable.isCached ? nil :
+          streamCacheFile(for: nextPreloadedPlayable)
+        guard nextPreloadedPlayable.isCached || streamCacheURL != nil || !isOfflineMode
         else { return }
         self.nextPreloadedPlayable = nextPreloadedPlayable
         os_log(.default, "Preloading: %s", nextPreloadedPlayable.displayString)
         if nextPreloadedPlayable.isCached {
           insertCachedPlayable(playable: nextPreloadedPlayable, queueType: .queue)
+        } else if let streamCacheURL {
+          insertCachedPlayable(
+            playable: nextPreloadedPlayable,
+            fileURL: streamCacheURL,
+            queueType: .queue
+          )
+          if isAutoCacheAllowed, nextPreloadedPlayable.isDownloadAvailable,
+             let accountInfo = nextPreloadedPlayable.account?.info {
+            getPlayableDownloaderCB(accountInfo).download(object: nextPreloadedPlayable)
+          }
         } else {
           Task { @MainActor in
             do {
@@ -547,7 +559,8 @@ class BackendAudioPlayer: NSObject {
     // offline, a stream preloaded before the switch only plays if the song was downloaded since,
     // like a song that is already streaming; otherwise the player stops at it
     if isPreviousFinished, let nextPreloadedPlayable = nextPreloadedPlayable,
-       nextPreloadedPlayable == playable, nextPreloadedPlayable.isCached || !isOfflineMode {
+       nextPreloadedPlayable == playable,
+       nextPreloadedPlayable.isCached || perloadedPlayType == .cache || !isOfflineMode {
       // Do nothing next preloaded playable has already been queued to player
       os_log(.default, "Play Preloaded: %s", nextPreloadedPlayable.displayString)
       currentPreparedUrl = ""
@@ -583,6 +596,23 @@ class BackendAudioPlayer: NSObject {
       applyReplayGain()
       insertCachedPlayable(playable: playable)
       isPlaying = shouldPlaybackStart
+      responder?.notifyItemPreparationFinished()
+    } else if let streamCacheURL = streamCacheFile(for: playable) {
+      currentPlayUrl = ""
+      nextPreloadedPlayable = nil
+      nextPreloadedUrl = ""
+      activeStreamingBitrate = nil
+      perloadedStreamingBitrate = nil
+      activeTranscodingFormat = nil
+      preloadTranscodingFormat = nil
+      currentReplayGainValue = playable.replayGainTrackGain
+      applyReplayGain()
+      insertCachedPlayable(playable: playable, fileURL: streamCacheURL)
+      isPlaying = shouldPlaybackStart
+      // like a stream, back on WiFi the song is cached in the cache format
+      if isAutoCacheAllowed, let accountInfo = playable.account?.info {
+        getPlayableDownloaderCB(accountInfo).download(object: playable)
+      }
       responder?.notifyItemPreparationFinished()
     } else if !isOfflineMode {
       currentPlayUrl = ""
@@ -683,11 +713,13 @@ class BackendAudioPlayer: NSObject {
     player?.stop()
   }
 
+  /// - Parameter fileURL: a file from the stream cache, the song's cached file if nil
   private func insertCachedPlayable(
     playable: AbstractPlayable,
+    fileURL: URL? = nil,
     queueType: BackendAudioQueueType = .play
   ) {
-    guard let fileURL = cacheProxy.getFileURL(forPlayable: playable) else {
+    guard let fileURL = fileURL ?? cacheProxy.getFileURL(forPlayable: playable) else {
       return
     }
     if queueType == .play {
@@ -773,8 +805,49 @@ class BackendAudioPlayer: NSObject {
       withUrl: streamUrl,
       streamingMaxBitrate: streamingMaxBitrate,
       queueType: queueType,
-      httpHeaders: httpHeaders
+      httpHeaders: httpHeaders,
+      recordingURL: streamRecordingURL(
+        for: playable,
+        format: streamingTranscodingFormat,
+        maxBitrate: streamingMaxBitrate
+      )
     )
+  }
+
+  /// A stream kept in the stream cache: in the current streaming format and bitrate, or in any
+  /// without a connection
+  private func streamCacheFile(for playable: AbstractPlayable) -> URL? {
+    guard !playable.isRadio else { return nil }
+    let url = if isOfflineMode || !networkMonitor.isConnectedToNetwork {
+      StreamCache.shared.anyFile(for: playable)
+    } else {
+      StreamCache.shared.existingFile(
+        for: playable,
+        format: streamingTranscodings.getActive(networkMonitor: networkMonitor),
+        maxBitrate: streamingMaxBitrates.getActive(networkMonitor: networkMonitor)
+      )
+    }
+    if let url { StreamCache.shared.markUsed(url) }
+    return url
+  }
+
+  /// Where to keep a stream that auto-caching won't keep
+  private func streamRecordingURL(
+    for playable: AbstractPlayable,
+    format: StreamingFormatPreference,
+    maxBitrate: StreamingMaxBitratePreference
+  )
+    -> URL? {
+    let limit = settings.user.streamCacheSizeLimit
+    guard limit > 0, !playable.isRadio, !isAutoCacheAllowed,
+          let url = StreamCache.shared.fileURL(
+            for: playable,
+            format: format,
+            maxBitrate: maxBitrate
+          )
+    else { return nil }
+    StreamCache.shared.trim(toBytes: limit)
+    return url
   }
 
   private func insert(
@@ -782,7 +855,8 @@ class BackendAudioPlayer: NSObject {
     withUrl url: URL,
     streamingMaxBitrate: StreamingMaxBitratePreference = .noLimit,
     queueType: BackendAudioQueueType,
-    httpHeaders: [String: String] = [:]
+    httpHeaders: [String: String] = [:],
+    recordingURL: URL? = nil
   ) {
     if queueType == .play {
       seekTimeWhenStarted = nil
@@ -796,13 +870,20 @@ class BackendAudioPlayer: NSObject {
     } else {
       asset = AVURLAsset(url: url)
     }
-    playInPlayer(asset: asset, queueType: queueType, httpHeaders: httpHeaders)
+    playInPlayer(
+      asset: asset,
+      queueType: queueType,
+      httpHeaders: httpHeaders,
+      recordingURL: recordingURL
+    )
   }
 
+  /// - Parameter recordingURL: where to keep the stream once all of it has arrived
   private func playInPlayer(
     asset: AVURLAsset?,
     queueType: BackendAudioQueueType,
-    httpHeaders: [String: String] = [:]
+    httpHeaders: [String: String] = [:],
+    recordingURL: URL? = nil
   ) {
     guard let asset = asset else {
       clearPlayer()
@@ -815,14 +896,18 @@ class BackendAudioPlayer: NSObject {
     switch queueType {
     case .play:
       currentPreparedUrl = asset.url.absoluteString
-      if headers.isEmpty {
+      if let recordingURL {
+        player?.play(url: asset.url, headers: headers, recordingTo: recordingURL)
+      } else if headers.isEmpty {
         player?.play(url: asset.url)
       } else {
         player?.play(url: asset.url, headers: headers)
       }
     case .queue:
       nextPreloadedUrl = asset.url.absoluteString
-      if headers.isEmpty {
+      if let recordingURL {
+        player?.queue(url: asset.url, headers: headers, recordingTo: recordingURL)
+      } else if headers.isEmpty {
         player?.queue(url: asset.url)
       } else {
         player?.queue(url: asset.url, headers: headers)

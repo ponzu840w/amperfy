@@ -212,6 +212,11 @@ class SettingsHostVC: UIViewController {
       .append(settings.$isArtworkDownloadOnCellularAllowed.sink(receiveValue: { newValue in
         self.appDelegate.storage.settings.user.isArtworkDownloadOnCellularAllowed = newValue
       }))
+    settings.streamCacheSizeLimit = appDelegate.storage.settings.user.streamCacheSizeLimit
+    changesAgent.append(settings.$streamCacheSizeLimit.sink(receiveValue: { newValue in
+      self.appDelegate.storage.settings.user.streamCacheSizeLimit = newValue
+      StreamCache.shared.trim(toBytes: newValue)
+    }))
 
     settings.isPlaybackStartOnlyOnPlay = appDelegate.storage.settings.user.isPlaybackStartOnlyOnPlay
     changesAgent.append(settings.$isPlaybackStartOnlyOnPlay.sink(receiveValue: { newValue in

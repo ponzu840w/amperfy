@@ -89,6 +89,13 @@ public struct UserSettings: Sendable, Codable {
     set { _isArtworkDownloadOnCellularAllowed = newValue }
   }
 
+  /// In bytes, 0 turns the stream cache off
+  private var _streamCacheSizeLimit: Int = 1_000_000_000
+  public var streamCacheSizeLimit: Int {
+    get { _streamCacheSizeLimit }
+    set { _streamCacheSizeLimit = newValue }
+  }
+
   private var _cacheTranscodingFormatPreference: CacheTranscodingFormatPreference = .defaultValue
   public var cacheTranscodingFormatPreference: CacheTranscodingFormatPreference {
     get { _cacheTranscodingFormatPreference }

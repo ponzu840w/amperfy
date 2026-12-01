@@ -875,3 +875,118 @@ final public class CacheFileManager: Sendable {
     return try? Data(contentsOf: fileURL)
   }
 }
+
+// MARK: - StreamCache
+
+/// Streams kept after all of a song arrived, so the song plays again without the network.
+///
+/// The files live in Caches, outside Core Data, and don't make a song cached: the normal cache
+/// always goes first. A file name carries the song, the streaming format and the bitrate limit.
+/// Over the size limit, the files used longest ago go first; using a file renews its date.
+@MainActor
+public final class StreamCache {
+  public static let shared = StreamCache()
+
+  private let directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)
+    .first?.appendingPathComponent("StreamCache")
+
+  /// Where a stream in this format is saved. Nil for a format whose file type only the response
+  /// tells, while the player needs the file extension.
+  public func fileURL(
+    for playable: AbstractPlayable,
+    format: StreamingFormatPreference,
+    maxBitrate: StreamingMaxBitratePreference
+  )
+    -> URL? {
+    let fileExtension: String
+    switch format {
+    case .opus: fileExtension = "ogg"
+    case .mp3: fileExtension = "mp3"
+    case .raw, .serverConfig: return nil
+    }
+    return accountDirectory(for: playable)?
+      .appendingPathComponent("\(fileStem(of: playable)).\(format)-\(maxBitrate.rawValue)")
+      .appendingPathExtension(fileExtension)
+  }
+
+  public func existingFile(
+    for playable: AbstractPlayable,
+    format: StreamingFormatPreference,
+    maxBitrate: StreamingMaxBitratePreference
+  )
+    -> URL? {
+    guard let url = fileURL(for: playable, format: format, maxBitrate: maxBitrate),
+          FileManager.default.fileExists(atPath: url.path) else { return nil }
+    return url
+  }
+
+  /// Any format of the song, for playing without a connection. The largest file is likely the
+  /// best quality.
+  public func anyFile(for playable: AbstractPlayable) -> URL? {
+    guard let directory = accountDirectory(for: playable) else { return nil }
+    let prefix = fileStem(of: playable) + "."
+    return files(in: directory)
+      .filter { $0.url.lastPathComponent.hasPrefix(prefix) }
+      .max { $0.size < $1.size }?.url
+  }
+
+  public func markUsed(_ url: URL) {
+    try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: url.path)
+  }
+
+  /// Deletes the files used longest ago until the rest fits in `limit` bytes
+  public func trim(toBytes limit: Int) {
+    guard let directory else { return }
+    // a recording cut off by quitting the app leaves its .part file behind
+    let hourAgo = Date().addingTimeInterval(-3600)
+    for part in files(in: directory, parts: true) where part.date < hourAgo {
+      try? FileManager.default.removeItem(at: part.url)
+    }
+    var files = files(in: directory).sorted { $0.date < $1.date }
+    var size = files.reduce(0) { $0 + $1.size }
+    while size > limit, !files.isEmpty {
+      let oldest = files.removeFirst()
+      try? FileManager.default.removeItem(at: oldest.url)
+      size -= oldest.size
+    }
+  }
+
+  public var size: Int {
+    guard let directory else { return 0 }
+    return files(in: directory).reduce(0) { $0 + $1.size }
+  }
+
+  public func clear() {
+    guard let directory else { return }
+    try? FileManager.default.removeItem(at: directory)
+  }
+
+  private func accountDirectory(for playable: AbstractPlayable) -> URL? {
+    guard let account = playable.account?.info else { return nil }
+    return directory?.appendingPathComponent(account.serverHash)
+      .appendingPathComponent(account.userHash)
+  }
+
+  private func fileStem(of playable: AbstractPlayable) -> String {
+    playable.playableManagedObject.id.replacingOccurrences(of: "/", with: "_")
+  }
+
+  /// A stream being saved is a .part file
+  private func files(
+    in directory: URL,
+    parts: Bool = false
+  )
+    -> [(url: URL, size: Int, date: Date)] {
+    let keys: [URLResourceKey] = [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]
+    guard let enumerator = FileManager.default.enumerator(
+      at: directory,
+      includingPropertiesForKeys: keys
+    ) else { return [] }
+    return enumerator.compactMap { item in
+      guard let url = item as? URL, (url.pathExtension == "part") == parts,
+            let values = try? url.resourceValues(forKeys: Set(keys)),
+            values.isRegularFile == true else { return nil }
+      return (url, values.fileSize ?? 0, values.contentModificationDate ?? .distantPast)
+    }
+  }
+}

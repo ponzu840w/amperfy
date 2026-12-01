@@ -63,6 +63,8 @@ final class Settings: ObservableObject {
   @Published
   var isArtworkDownloadOnCellularAllowed = false
   @Published
+  var streamCacheSizeLimit = 0
+  @Published
   var isScrobbleStreamedItems = false
   @Published
   var isPlaybackStartOnlyOnPlay = false

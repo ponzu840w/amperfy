@@ -98,6 +98,14 @@ class MOCK_AudioStreamingPlayer: AudioStreamingPlayer {
     queuedUrls.append(url)
   }
 
+  override func play(url: URL, headers: [String: String], recordingTo recordingURL: URL) {
+    play(url: url)
+  }
+
+  override func queue(url: URL, headers: [String: String], recordingTo recordingURL: URL) {
+    queue(url: url)
+  }
+
   /// Reports the end of the entry that was played last
   func finishPlaying() {
     Self.delegateBackup?.audioPlayerDidFinishPlaying(
