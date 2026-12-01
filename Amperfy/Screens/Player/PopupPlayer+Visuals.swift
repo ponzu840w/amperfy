@@ -139,7 +139,13 @@ extension PopupPlayerVC {
     }
     guard let artwork = artwork else { return }
     backgroundImage.image = artwork
-    artworkGradientColors = (try? artwork.dominantColors(max: 2)) ?? [
+    // The default formula, CIE94, returns NaN between two grays. Colors that never merge keep
+    // the reduction to two colors looping forever on a black-and-white artwork.
+    artworkGradientColors = (try? DominantColors.dominantColors(
+      uiImage: artwork,
+      algorithm: .CIE76,
+      maxCount: 2
+    )) ?? [
       themePreference.asColor,
       UIColor.systemBackground,
     ]
