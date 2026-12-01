@@ -449,6 +449,10 @@ class BackendAudioPlayer: NSObject {
           let streamingMaxBitrate = activeStreamingBitrate,
           let streamingTranscodingFormat = activeTranscodingFormat else { return }
     guard second.isFinite else { return }
+    if let fileURL = receivedFile(of: playable) {
+      continueFromFile(fileURL, of: playable, atSecond: second)
+      return
+    }
     let timeOffset = Self.streamRestartTimeOffset(
       forSecond: second,
       duration: currentMetadataDuration
@@ -908,6 +912,44 @@ class BackendAudioPlayer: NSObject {
     case (.mp3, .mp3): "audio/mpeg"
     default: nil
     }
+  }
+
+  /// All of the playing song, once its stream arrived and was kept: the cached file, or the stream
+  /// cache file of the stream. A stream that becomes the cached file only counts once it is moved
+  /// there.
+  private func receivedFile(of playable: AbstractPlayable) -> URL? {
+    if let relFilePath = playable.relFilePath, fileManager.fileExits(relFilePath: relFilePath) {
+      return playable.isPlayableOniOS ? cacheProxy.getFileURL(forPlayable: playable) : nil
+    }
+    guard let format = activeTranscodingFormat, let maxBitrate = activeStreamingBitrate,
+          cacheMimeType(ofStreamIn: format, maxBitrate: maxBitrate) == nil
+    else { return nil }
+    return StreamCache.shared.existingFile(for: playable, format: format, maxBitrate: maxBitrate)
+  }
+
+  /// Like a restarted stream, but from a file that holds all of the song
+  private func continueFromFile(
+    _ fileURL: URL,
+    of playable: AbstractPlayable,
+    atSecond second: Double
+  ) {
+    os_log(.default, "Continue from file at %ds: %s", Int(second), playable.displayString)
+    if shouldPlayAfterStreamRestart == nil {
+      shouldPlayAfterStreamRestart = isPlaying
+    }
+    streamRestartRequest += 1
+    nextPreloadedPlayable = nil
+    nextPreloadedUrl = ""
+    perloadedPlayType = nil
+    perloadedStreamingBitrate = nil
+    preloadTranscodingFormat = nil
+    currentPlayUrl = ""
+    streamTimeOffset = 0.0
+    activeStreamingBitrate = nil
+    activeTranscodingFormat = nil
+    playType = .cache
+    insert(playable: playable, withUrl: fileURL, queueType: .play)
+    seekTimeWhenStarted = second
   }
 
   private func insert(
