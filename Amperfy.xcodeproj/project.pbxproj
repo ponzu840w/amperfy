@@ -3533,7 +3533,7 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/ponzu840w/AudioStreaming";
 			requirement = {
-				branch = opus;
+				branch = fix;
 				kind = branch;
 			};
 		};

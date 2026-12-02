@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ponzu840w/AudioStreaming",
       "state" : {
-        "branch" : "opus",
-        "revision" : "f939ab1d2d52ac57c1f874aff3b58e532ed48406"
+        "branch" : "fix",
+        "revision" : "7eb4f826813c0b511ff35dbe77702197b064c3d4"
       }
     },
     {
