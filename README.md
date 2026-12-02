@@ -1,3 +1,13 @@
+# Amperfy fork: Opus and slow links
+
+An unofficial fork of [Amperfy](https://github.com/BLeeEZ/amperfy) that streams Opus and works over thin links such as tethering. It uses the [AudioStreaming fork](https://github.com/ponzu840w/AudioStreaming) branch of the same name.
+
+- `opus`: Opus streaming and caching
+- `fix`: `opus` + bug fixes
+- `slowlink` (default): `fix` + Low Data Mode as Cellular, Cellular download settings, a stream cache
+
+---
+
 # ![Logo](.github/Icon-40.png) Amperfy
 
 ## Basics
